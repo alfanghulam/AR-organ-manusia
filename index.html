@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Kartu AR Organ Tubuh Manusia</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe-master.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    body { margin: 0; overflow: hidden; font-family: system-ui, Arial, sans-serif; }
+
+    #panel {
+      position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 10;
+      max-height: 40vh; overflow-y: auto;
+      background: rgba(15, 23, 42, 0.88); color: #fff;
+      border-radius: 16px; padding: 14px 16px;
+      transform: translateY(130%); transition: transform .35s ease;
+    }
+    #panel.show { transform: translateY(0); }
+    #panel h2 { margin: 0 0 6px; font-size: 20px; color: #fca5a5; }
+    #panel p  { margin: 0; font-size: 15px; line-height: 1.5; }
+    #detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.25); font-size: 15px; line-height: 1.5; }
+    #detail b { color: #fde68a; }
+    #detail .muted { opacity: .7; font-size: 13px; }
+
+    #hint {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 10; background: rgba(0,0,0,.55); color: #fff;
+      padding: 6px 14px; border-radius: 999px; font-size: 13px; transition: opacity .3s;
+    }
+    #hint.hide { opacity: 0; pointer-events: none; }
+
+    #creditBtn, #rotBtn {
+      position: fixed; top: 12px; z-index: 11;
+      background: rgba(0,0,0,.55); color: #fff; border: 0;
+      border-radius: 999px; padding: 6px 12px; font-size: 13px;
+    }
+    #creditBtn { right: 12px; }
+    #rotBtn { left: 12px; display: none; }
+
+    /* Titik bernomor */
+    #dots { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+    .dot {
+      position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+      border-radius: 50%; border: 2px solid #fff; background: #dc2626; color: #fff;
+      font-weight: 700; font-size: 14px; pointer-events: auto; display: none;
+      box-shadow: 0 0 0 3px rgba(220,38,38,.35);
+    }
+    .dot.active { background: #f59e0b; box-shadow: 0 0 0 5px rgba(245,158,11,.45); }
+
+    #kal {
+      position: fixed; top: 48px; left: 8px; right: 8px; z-index: 30; display: none;
+      font: 12px/1.4 monospace; background: rgba(255,255,255,.93); color: #000;
+      padding: 8px; max-height: 30vh; overflow: auto; white-space: pre-wrap; pointer-events: none;
+    }
+
+    #credits {
+      position: fixed; inset: 0; z-index: 20; display: none;
+      background: rgba(0,0,0,.85); color: #fff; padding: 24px; overflow-y: auto;
+      font-size: 14px; line-height: 1.6;
+    }
+    #credits a { color: #93c5fd; }
+    #credits button { margin-top: 16px; padding: 8px 16px; }
+  </style>
+</head>
+
+<body>
+  <div id="hint">Arahkan kamera ke kartu organ</div>
+  <button id="rotBtn">⏸ Berhenti putar</button>
+  <button id="creditBtn" onclick="document.getElementById('credits').style.display='block'">Kredit</button>
+  <div id="dots"></div>
+  <div id="kal"></div>
+
+  <div id="panel">
+    <h2 id="judul"></h2>
+    <p id="isi"></p>
+    <div id="detail"></div>
+  </div>
+
+  <div id="credits">
+    <h3>Kredit Model 3D</h3>
+    <ul>
+      <li>Jantung: "Realistic Human Heart" oleh neshallads (<a href="https://skfb.ly/oyBCT">link</a>) - CC BY</li>
+      <li>Paru-paru: "Realistic Human Lungs" oleh neshallads (<a href="https://skfb.ly/oBDWI">link</a>) - CC BY</li>
+      <li>Otak: "Human Brain" oleh 3DRT STUDIOS (<a href="https://skfb.ly/6ZRHv">link</a>) - CC BY</li>
+      <li>Lambung: "Stomach - Organ" oleh Trident.AI (<a href="https://skfb.ly/p9Av9">link</a>) - CC BY</li>
+      <li>Ginjal: "Human Kidney" oleh neshallads (<a href="https://skfb.ly/oyBCQ">link</a>) - CC BY</li>
+    </ul>
+    <button onclick="document.getElementById('credits').style.display='none'">Tutup</button>
+  </div>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true;"
+    xr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-assets timeout="30000">
+      <a-asset-item id="m-jantung" src="./models/jantung.glb"></a-asset-item>
+      <a-asset-item id="m-paru"    src="./models/paru.glb"></a-asset-item>
+      <a-asset-item id="m-otak"    src="./models/otak.glb"></a-asset-item>
+      <a-asset-item id="m-lambung" src="./models/lambung.glb"></a-asset-item>
+      <a-asset-item id="m-ginjal"  src="./models/ginjal.glb"></a-asset-item>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+    <a-light type="ambient" intensity="1.2"></a-light>
+    <a-light type="directional" intensity="1.5" position="1 2 2"></a-light>
+
+    <a-entity mindar-image-target="targetIndex: 0" organ-target="key: jantung">
+      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+        <a-gltf-model src="#m-jantung" auto-fit="size: 0.8"></a-gltf-model>
+      </a-entity>
+    </a-entity>
+
+    <a-entity mindar-image-target="targetIndex: 1" organ-target="key: paru">
+      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+        <a-gltf-model src="#m-paru" auto-fit="size: 0.8"></a-gltf-model>
+      </a-entity>
+    </a-entity>
+
+    <a-entity mindar-image-target="targetIndex: 2" organ-target="key: otak">
+      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+        <a-gltf-model src="#m-otak" auto-fit="size: 0.8"></a-gltf-model>
+      </a-entity>
+    </a-entity>
+
+    <a-entity mindar-image-target="targetIndex: 3" organ-target="key: lambung">
+      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+        <a-gltf-model src="#m-lambung" auto-fit="size: 0.8"></a-gltf-model>
+      </a-entity>
+    </a-entity>
+
+    <a-entity mindar-image-target="targetIndex: 4" organ-target="key: ginjal">
+      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+        <a-gltf-model src="#m-ginjal" auto-fit="size: 0.8"></a-gltf-model>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    // ====== PENJELASAN UMUM ======
+    const ORGAN = {
+      jantung: { judul: "Jantung", isi: "Organ otot berongga seukuran kepalan tangan, terletak di rongga dada sedikit ke kiri. Fungsinya memompa darah ke seluruh tubuh. Punya 4 ruang: 2 serambi dan 2 bilik. Saat istirahat, jantung berdetak sekitar 60-100 kali per menit." },
+      paru:    { judul: "Paru-paru", isi: "Sepasang organ pernapasan di rongga dada. Oksigen masuk ke darah dan karbon dioksida dikeluarkan lewat alveolus. Paru-paru kanan punya 3 lobus, paru-paru kiri 2 lobus karena berbagi ruang dengan jantung." },
+      otak:    { judul: "Otak", isi: "Pusat kendali sistem saraf yang berada di dalam tengkorak. Mengatur pikiran, ingatan, gerakan, dan fungsi tubuh lainnya. Beratnya sekitar 1,3-1,4 kg." },
+      lambung: { judul: "Lambung", isi: "Kantong otot di perut bagian kiri atas. Mencerna makanan dengan bantuan asam lambung (HCl) dan enzim pepsin, lalu mengaduknya menjadi bubur makanan (kimus) sebelum masuk ke usus halus." },
+      ginjal:  { judul: "Ginjal", isi: "Sepasang organ berbentuk kacang di bagian belakang perut, dekat pinggang. Menyaring darah, membuang limbah dalam bentuk urine, dan menjaga keseimbangan cairan serta garam tubuh." }
+    };
+
+    // ====== TITIK BERNOMOR ======
+    // pos = [x, y, z] relatif terhadap kotak pembatas model: -0.5 sampai 0.5
+    //   x: kiri(-) kanan(+) | y: bawah(-) atas(+) | z: belakang(-) depan(+)
+    // Nilainya perkiraan awal. Setel pakai mode kalibrasi (tambahkan ?kalibrasi di akhir link).
+    const HOTSPOT = {
+      jantung: [
+        { n: 1, label: "Serambi kanan", isi: "Menerima darah miskin oksigen dari seluruh tubuh lewat pembuluh balik (vena cava).", pos: [-0.25, 0.2, 0] },
+        { n: 2, label: "Serambi kiri",  isi: "Menerima darah kaya oksigen dari paru-paru.", pos: [0.25, 0.25, -0.05] },
+        { n: 3, label: "Bilik kanan",   isi: "Memompa darah miskin oksigen ke paru-paru.", pos: [-0.15, -0.15, 0.2] },
+        { n: 4, label: "Bilik kiri",    isi: "Memompa darah kaya oksigen ke seluruh tubuh. Dindingnya paling tebal.", pos: [0.2, -0.2, 0] },
+        { n: 5, label: "Aorta",         isi: "Pembuluh nadi terbesar yang membawa darah kaya oksigen keluar dari jantung.", pos: [0, 0.45, 0] }
+      ],
+      paru: [
+        { n: 1, label: "Trakea dan bronkus", isi: "Saluran udara dari hidung dan mulut yang bercabang ke paru-paru kanan dan kiri.", pos: [0, 0.4, 0] },
+        { n: 2, label: "Paru-paru kanan",    isi: "Punya 3 lobus (atas, tengah, bawah).", pos: [-0.3, 0, 0] },
+        { n: 3, label: "Paru-paru kiri",     isi: "Punya 2 lobus dan sedikit lebih kecil karena ada ruang untuk jantung.", pos: [0.3, 0, 0] }
+      ],
+      otak: [
+        { n: 1, label: "Otak besar",  isi: "Mengatur pikiran, ingatan, bahasa, penglihatan, dan gerakan yang disadari.", pos: [0, 0.25, 0] },
+        { n: 2, label: "Otak kecil",  isi: "Mengatur keseimbangan, koordinasi, dan kehalusan gerakan tubuh.", pos: [0, -0.2, -0.3] },
+        { n: 3, label: "Batang otak", isi: "Mengatur fungsi vital otomatis seperti detak jantung, napas, dan tekanan darah.", pos: [0, -0.4, -0.05] }
+      ],
+      lambung: [
+        { n: 1, label: "Kardia",  isi: "Bagian yang berhubungan dengan kerongkongan, tempat makanan masuk ke lambung.", pos: [-0.2, 0.4, 0] },
+        { n: 2, label: "Fundus",  isi: "Bagian atas lambung yang membulat, menampung gas dan makanan.", pos: [0.1, 0.45, 0] },
+        { n: 3, label: "Korpus",  isi: "Bagian tengah dan terbesar, tempat makanan diaduk dengan asam lambung dan enzim.", pos: [0.2, 0, 0] },
+        { n: 4, label: "Pilorus", isi: "Bagian ujung yang mengatur pengeluaran bubur makanan (kimus) ke usus halus.", pos: [-0.4, -0.35, 0] }
+      ],
+      ginjal: [
+        { n: 1, label: "Korteks",        isi: "Lapisan luar ginjal, tempat penyaringan darah dimulai.", pos: [0.3, 0, 0] },
+        { n: 2, label: "Medula",         isi: "Bagian dalam berbentuk piramida yang mengalirkan urine ke pelvis ginjal.", pos: [0, 0.05, 0] },
+        { n: 3, label: "Pelvis ginjal",  isi: "Rongga yang menampung urine sebelum dialirkan ke ureter.", pos: [-0.2, 0, 0] },
+        { n: 4, label: "Ureter",         isi: "Saluran yang membawa urine dari ginjal ke kandung kemih.", pos: [-0.2, -0.4, 0] }
+      ]
+    };
+
+    // ====== STATE & ELEMEN ======
+    const $ = id => document.getElementById(id);
+    const panel = $("panel"), hint = $("hint"), dotsBox = $("dots"), detail = $("detail"), rotBtn = $("rotBtn");
+    const HINT_DETAIL = '<span class="muted">Ketuk titik bernomor pada model untuk melihat penjelasan bagiannya.</span>';
+    let ACTIVE = null;      // organ yang sedang terdeteksi
+    let rotating = true;
+
+    function setRotation(on) {
+      rotating = on;
+      document.querySelectorAll("[animation]").forEach(e => e.setAttribute("animation", "enabled", on));
+      rotBtn.textContent = on ? "⏸ Berhenti putar" : "▶ Putar lagi";
+    }
+    rotBtn.onclick = () => setRotation(!rotating);
+
+    // ====== KOMPONEN: kartu terdeteksi ======
+    AFRAME.registerComponent("organ-target", {
+      schema: { key: { type: "string" } },
+      init() {
+        const key = this.data.key;
+        this.modelEl = this.el.querySelector("a-gltf-model");
+        this.dots = [];
+        this.found = false;
+
+        // Buat titik setelah model selesai diukur
+        this.modelEl.addEventListener("fitted", () => {
+          const { center, size } = this.modelEl.fit;
+          (HOTSPOT[key] || []).forEach(h => {
+            const anchor = new THREE.Object3D();
+            anchor.position.set(center.x + h.pos[0] * size.x, center.y + h.pos[1] * size.y, center.z + h.pos[2] * size.z);
+            this.modelEl.object3D.add(anchor);
+
+            const b = document.createElement("button");
+            b.className = "dot"; b.textContent = h.n;
+            b.onclick = () => {
+              setRotation(false);
+              this.dots.forEach(d => d.b.classList.remove("active"));
+              b.classList.add("active");
+              detail.innerHTML = "<b>" + h.n + ". " + h.label + "</b><br>" + h.isi;
+            };
+            dotsBox.appendChild(b);
+            this.dots.push({ anchor, b });
+          });
+        });
+
+        this.el.addEventListener("targetFound", () => {
+          this.found = true;
+          ACTIVE = { key, modelEl: this.modelEl };
+          $("judul").textContent = ORGAN[key].judul;
+          $("isi").textContent = ORGAN[key].isi;
+          detail.innerHTML = HINT_DETAIL;
+          this.dots.forEach(d => d.b.classList.remove("active"));
+          panel.classList.add("show");
+          hint.classList.add("hide");
+          rotBtn.style.display = "block";
+        });
+        this.el.addEventListener("targetLost", () => {
+          this.found = false;
+          if (ACTIVE && ACTIVE.key === key) ACTIVE = null;
+          this.dots.forEach(d => (d.b.style.display = "none"));
+          panel.classList.remove("show");
+          hint.classList.remove("hide");
+          rotBtn.style.display = "none";
+        });
+      },
+      // Tempelkan titik HTML ke posisi 3D tiap frame
+      tick() {
+        if (!this.found) return;
+        const cam = this.el.sceneEl.camera;
+        if (!cam) return;
+        const v = new THREE.Vector3();
+        this.dots.forEach(({ anchor, b }) => {
+          v.setFromMatrixPosition(anchor.matrixWorld).project(cam);
+          if (v.z > 1) { b.style.display = "none"; return; }
+          b.style.display = "block";
+          b.style.left = (v.x * 0.5 + 0.5) * window.innerWidth + "px";
+          b.style.top = (-v.y * 0.5 + 0.5) * window.innerHeight + "px";
+        });
+      }
+    });
+
+    // ====== KOMPONEN: ukuran & posisi tengah model otomatis ======
+    // size = lebar maksimum model relatif terhadap lebar kartu (1 = sama dengan kartu)
+    AFRAME.registerComponent("auto-fit", {
+      schema: { size: { type: "number", default: 0.8 } },
+      init() {
+        this.el.addEventListener("model-loaded", () => {
+          const obj = this.el.object3D;
+          // Hitung bounding box di ruang lokal agar tidak terpengaruh transformasi mindar-image-target
+          const savedParent = obj.parent;
+          obj.parent = null;
+          obj.scale.set(1, 1, 1);
+          obj.position.set(0, 0, 0);
+          obj.updateMatrixWorld(true);
+
+          const box = new THREE.Box3().setFromObject(obj);
+          obj.parent = savedParent;
+          if (box.isEmpty()) return;
+
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z);
+          if (!Number.isFinite(maxDim) || maxDim <= 0) return;
+          const s = this.data.size / maxDim;
+
+          obj.scale.set(s, s, s);
+          obj.position.set(-center.x * s, -center.y * s, -center.z * s);
+          obj.updateMatrix();
+
+          // Simpan ukuran model untuk menempatkan titik bernomor
+          this.el.fit = { center, size };
+          this.el.emit("fitted", {}, false);
+        });
+      }
+    });
+
+    // ====== MODE KALIBRASI (buka link dengan ?kalibrasi) ======
+    // Ketuk bagian model di layar -> koordinat pos muncul di kotak putih.
+    if (new URLSearchParams(location.search).has("kalibrasi")) {
+      const kal = $("kal");
+      kal.style.display = "block";
+      kal.textContent = "MODE KALIBRASI: ketuk bagian model, salin angka pos ke HOTSPOT.\n";
+      document.addEventListener("click", e => {
+        if (!ACTIVE || e.target.closest("button, #panel, #credits")) return;
+        const sc = document.querySelector("a-scene");
+        const rc = new THREE.Raycaster();
+        rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), sc.camera);
+        const hit = rc.intersectObject(ACTIVE.modelEl.object3D, true)[0];
+        if (!hit) { kal.textContent = "(tidak kena model, ketuk tepat pada model)\n" + kal.textContent; return; }
+        const p = ACTIVE.modelEl.object3D.worldToLocal(hit.point.clone());
+        const { center, size } = ACTIVE.modelEl.fit;
+        const n = [(p.x - center.x) / size.x, (p.y - center.y) / size.y, (p.z - center.z) / size.z].map(v => +v.toFixed(2));
+        kal.textContent = ACTIVE.key + " -> pos: [" + n.join(", ") + "]\n" + kal.textContent;
+      });
+    }
+    // ====== Tampilkan pesan jelas jika kamera gagal diakses ======
+    document.querySelector("a-scene").addEventListener("arError", () => {
+      const loading = document.querySelector(".mindar-ui-loading");
+      if (loading) loading.classList.add("hidden");
+      hint.classList.remove("hide");
+      hint.textContent = "Kamera gagal diakses. Pastikan izin kamera aktif & buka lewat browser (localhost / HTTPS).";
+    });
+  </script>
+</body>
+</html>
