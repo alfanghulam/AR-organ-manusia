@@ -9,7 +9,8 @@
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 
   <style>
-    body { margin: 0; overflow: hidden; font-family: system-ui, Arial, sans-serif; }
+    html, body { touch-action: none; }
+    body { margin: 0; overflow: hidden; user-select: none; -webkit-user-select: none; font-family: system-ui, Arial, sans-serif; }
 
     #panel {
       position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 10;
@@ -19,6 +20,7 @@
       transform: translateY(130%); transition: transform .35s ease;
     }
     #panel.show { transform: translateY(0); }
+    #panel { touch-action: pan-y; }
     #panel h2 { margin: 0 0 6px; font-size: 20px; color: #fca5a5; }
     #panel p  { margin: 0; font-size: 15px; line-height: 1.5; }
     #detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.25); font-size: 15px; line-height: 1.5; }
@@ -92,6 +94,7 @@
   </div>
 
   <a-scene
+    gltf-model="dracoDecoderPath: https://www.gstatic.com/draco/versioned/decoders/1.5.6/"
     mindar-image="imageTargetSrc: ./targets.mind; filterMinCF: 0.0001; filterBeta: 0.001;"
     color-space="sRGB"
     renderer="colorManagement: true;"
@@ -111,31 +114,31 @@
     <a-light type="directional" intensity="1.5" position="1 2 2"></a-light>
 
     <a-entity mindar-image-target="targetIndex: 0" organ-target="key: jantung">
-      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+      <a-entity position="0 0 0.3">
         <a-gltf-model src="#m-jantung" auto-fit="size: 0.8"></a-gltf-model>
       </a-entity>
     </a-entity>
 
     <a-entity mindar-image-target="targetIndex: 1" organ-target="key: paru">
-      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+      <a-entity position="0 0 0.3">
         <a-gltf-model src="#m-paru" auto-fit="size: 0.8"></a-gltf-model>
       </a-entity>
     </a-entity>
 
     <a-entity mindar-image-target="targetIndex: 2" organ-target="key: otak">
-      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+      <a-entity position="0 0 0.3">
         <a-gltf-model src="#m-otak" auto-fit="size: 0.8"></a-gltf-model>
       </a-entity>
     </a-entity>
 
     <a-entity mindar-image-target="targetIndex: 3" organ-target="key: lambung">
-      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+      <a-entity position="0 0 0.3">
         <a-gltf-model src="#m-lambung" auto-fit="size: 0.8"></a-gltf-model>
       </a-entity>
     </a-entity>
 
     <a-entity mindar-image-target="targetIndex: 4" organ-target="key: ginjal">
-      <a-entity position="0 0 0.3" animation="property: rotation; to: 0 360 0; dur: 20000; easing: linear; loop: true">
+      <a-entity position="0 0 0.3">
         <a-gltf-model src="#m-ginjal" auto-fit="size: 0.8"></a-gltf-model>
       </a-entity>
     </a-entity>
@@ -190,13 +193,13 @@
     // ====== STATE & ELEMEN ======
     const $ = id => document.getElementById(id);
     const panel = $("panel"), hint = $("hint"), dotsBox = $("dots"), detail = $("detail"), rotBtn = $("rotBtn");
-    const HINT_DETAIL = '<span class="muted">Ketuk titik bernomor pada model untuk melihat penjelasan bagiannya.</span>';
+    const HINT_DETAIL = '<span class="muted">Geser layar untuk memutar, cubit untuk zoom. Ketuk titik bernomor untuk melihat penjelasan bagiannya.</span>';
     let ACTIVE = null;      // organ yang sedang terdeteksi
     let rotating = true;
+    let dragging = false, resumeAt = 0;
 
     function setRotation(on) {
       rotating = on;
-      document.querySelectorAll("[animation]").forEach(e => e.setAttribute("animation", "enabled", on));
       rotBtn.textContent = on ? "⏸ Berhenti putar" : "▶ Putar lagi";
     }
     rotBtn.onclick = () => setRotation(!rotating);
@@ -209,6 +212,9 @@
         this.modelEl = this.el.querySelector("a-gltf-model");
         this.dots = [];
         this.found = false;
+        this.rotEl = this.modelEl.parentNode;   // entity pembungkus yang diputar
+        this.rotEl.object3D.rotation.order = "YXZ";
+        this.rotX = 0; this.rotY = 0; this.zoom = 1;
 
         // Buat titik setelah model selesai diukur
         this.modelEl.addEventListener("fitted", () => {
@@ -233,7 +239,7 @@
 
         this.el.addEventListener("targetFound", () => {
           this.found = true;
-          ACTIVE = { key, modelEl: this.modelEl };
+          ACTIVE = { key, modelEl: this.modelEl, comp: this };
           $("judul").textContent = ORGAN[key].judul;
           $("isi").textContent = ORGAN[key].isi;
           detail.innerHTML = HINT_DETAIL;
@@ -252,8 +258,12 @@
         });
       },
       // Tempelkan titik HTML ke posisi 3D tiap frame
-      tick() {
+      tick(time, dt) {
         if (!this.found) return;
+        // putar otomatis pelan; berhenti saat jari menyentuh layar atau tombol jeda aktif
+        if (rotating && !dragging && performance.now() > resumeAt) this.rotY += dt * 0.0003;
+        this.rotEl.object3D.rotation.set(this.rotX, this.rotY, 0);
+        this.rotEl.object3D.scale.setScalar(this.zoom);
         const cam = this.el.sceneEl.camera;
         if (!cam) return;
         const v = new THREE.Vector3();
@@ -301,6 +311,43 @@
         });
       }
     });
+
+    // ====== GESTUR: geser = putar, cubit = zoom ======
+    const ptrs = new Map();
+    let lastDist = 0;
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const pinchDist = () => {
+      const [a, b] = [...ptrs.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    document.addEventListener("pointerdown", e => {
+      if (!ACTIVE || e.target.closest("button, #panel, #credits")) return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      dragging = true;
+      if (ptrs.size === 2) lastDist = pinchDist();
+    });
+    document.addEventListener("pointermove", e => {
+      const p = ptrs.get(e.pointerId);
+      if (!p || !ACTIVE) return;
+      const c = ACTIVE.comp;
+      if (ptrs.size === 1) {
+        c.rotY += (e.clientX - p.x) * 0.01;
+        c.rotX = clamp(c.rotX + (e.clientY - p.y) * 0.01, -1.2, 1.2);
+      }
+      p.x = e.clientX; p.y = e.clientY;
+      if (ptrs.size === 2) {
+        const d = pinchDist();
+        if (lastDist) c.zoom = clamp(c.zoom * d / lastDist, 0.5, 2.5);
+        lastDist = d;
+      }
+    });
+    const endPointer = e => {
+      ptrs.delete(e.pointerId);
+      lastDist = 0;
+      if (!ptrs.size) { dragging = false; resumeAt = performance.now() + 2500; }
+    };
+    document.addEventListener("pointerup", endPointer);
+    document.addEventListener("pointercancel", endPointer);
 
     // ====== MODE KALIBRASI (buka link dengan ?kalibrasi) ======
     // Ketuk bagian model di layar -> koordinat pos muncul di kotak putih.
